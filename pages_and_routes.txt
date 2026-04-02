@@ -1,0 +1,153 @@
+================================================================================
+                    SNAP RIDES — COMPLETE PAGES & ROUTES MAP
+================================================================================
+
+
+────────────────────────────────────────────────────────────────────────────────
+  PUBLIC PAGES (No Authentication Required)
+────────────────────────────────────────────────────────────────────────────────
+
+  PAGE                    ROUTE                       DESCRIPTION
+  ─────────────────────   ─────────────────────────   ──────────────────────────
+  Landing Page            /                           Hero, featured bikes, CTA
+  Browse Bikes            /bikes                      Full catalog with filters
+  Bike Detail             /bikes/:bikeId              Single bike detail + book
+  Booking Flow            /book/:bikeId               Multi-step booking wizard
+  Payment Success         /booking/success             Post-payment confirmation
+  Payment Cancel          /booking/cancel              Payment failed/cancelled
+  Track Booking           /booking/track               Enter booking code to view
+  Booking Status          /booking/:bookingCode        View booking status + bill
+
+
+────────────────────────────────────────────────────────────────────────────────
+  CUSTOMER AUTH PAGES
+────────────────────────────────────────────────────────────────────────────────
+
+  PAGE                    ROUTE                       DESCRIPTION
+  ─────────────────────   ─────────────────────────   ──────────────────────────
+  Verify Phone            /verify                     Name + Phone → OTP entry
+  (OTP is inline/modal — part of the booking flow or a standalone page)
+
+
+────────────────────────────────────────────────────────────────────────────────
+  CUSTOMER AUTHENTICATED PAGES
+────────────────────────────────────────────────────────────────────────────────
+
+  PAGE                    ROUTE                       DESCRIPTION
+  ─────────────────────   ─────────────────────────   ──────────────────────────
+  My Bookings             /my-bookings                 Customer's booking history
+  Booking Detail          /my-bookings/:id             Detailed view of a booking
+
+
+────────────────────────────────────────────────────────────────────────────────
+  STAFF AUTH PAGES
+────────────────────────────────────────────────────────────────────────────────
+
+  PAGE                    ROUTE                       DESCRIPTION
+  ─────────────────────   ─────────────────────────   ──────────────────────────
+  Staff Login             /staff/login                 Email + password login
+  Forgot Password         /staff/forgot-password       Enter email for reset link
+  Reset Password          /staff/reset-password        New password form (token)
+
+
+────────────────────────────────────────────────────────────────────────────────
+  EMPLOYEE PANEL (Requires EMPLOYEE or OWNER role)
+────────────────────────────────────────────────────────────────────────────────
+
+  PAGE                    ROUTE                       DESCRIPTION
+  ─────────────────────   ─────────────────────────   ──────────────────────────
+  Employee Dashboard      /staff/dashboard             Today's bookings overview
+  All Bookings            /staff/bookings              Filterable booking list
+  Booking Detail          /staff/bookings/:id          Status actions, bill view
+  Offline Booking         /staff/book                  Walk-in customer booking
+  Bike Status             /staff/bikes                 All bikes + status toggles
+
+
+────────────────────────────────────────────────────────────────────────────────
+  OWNER PANEL (Requires OWNER role only)
+────────────────────────────────────────────────────────────────────────────────
+
+  PAGE                    ROUTE                       DESCRIPTION
+  ─────────────────────   ─────────────────────────   ──────────────────────────
+  Owner Dashboard         /owner/dashboard             Revenue stats, charts
+  Daily Analytics         /owner/analytics/daily       Daily revenue breakdown
+  Monthly Analytics       /owner/analytics/monthly     Monthly revenue breakdown
+  Manage Employees        /owner/employees             Add / remove employees
+  Manage Bikes            /owner/bikes                 Add / edit / remove bikes
+  Add Bike                /owner/bikes/new             Add bike form with pricing
+  Edit Bike               /owner/bikes/:id/edit        Edit bike details + pricing
+  Platform Settings       /owner/settings              Helmet price, late fees
+
+
+────────────────────────────────────────────────────────────────────────────────
+  UTILITY PAGES
+────────────────────────────────────────────────────────────────────────────────
+
+  PAGE                    ROUTE                       DESCRIPTION
+  ─────────────────────   ─────────────────────────   ──────────────────────────
+  404 Not Found           *                            Catch-all for bad routes
+
+
+────────────────────────────────────────────────────────────────────────────────
+  ROUTE SUMMARY
+────────────────────────────────────────────────────────────────────────────────
+
+  Public:          8 pages
+  Customer Auth:   1 page
+  Customer:        2 pages
+  Staff Auth:      3 pages
+  Employee Panel:  5 pages
+  Owner Panel:     8 pages
+  Utility:         1 page
+  ─────────────────────────
+  TOTAL:          28 pages
+
+
+────────────────────────────────────────────────────────────────────────────────
+  BACKEND API ROUTES (for reference)
+────────────────────────────────────────────────────────────────────────────────
+
+  AUTH
+    POST   /api/auth/send-otp
+    POST   /api/auth/verify-otp
+    POST   /api/auth/staff/login
+    POST   /api/auth/staff/forgot-password
+    POST   /api/auth/staff/reset-password
+    POST   /api/auth/logout
+
+  CUSTOMER
+    GET    /api/bikes/available?startTime=&durationType=
+    POST   /api/bookings
+    GET    /api/bookings/mine
+    GET    /api/bookings/:id
+
+  EMPLOYEE
+    GET    /api/employee/bookings
+    GET    /api/employee/bookings/:id
+    POST   /api/employee/bookings/offline
+    PATCH  /api/employee/bookings/:id/pickup
+    PATCH  /api/employee/bookings/:id/return
+    PATCH  /api/employee/bookings/:id/cancel
+    GET    /api/employee/bookings/:id/bill
+    GET    /api/employee/bikes
+    PATCH  /api/employee/bikes/:id/repair
+    PATCH  /api/employee/bikes/:id/available
+
+  OWNER
+    GET    /api/owner/dashboard
+    GET    /api/owner/analytics/daily
+    GET    /api/owner/analytics/monthly
+    POST   /api/owner/staff
+    GET    /api/owner/staff
+    DELETE /api/owner/staff/:id
+    POST   /api/owner/bikes
+    GET    /api/owner/bikes
+    PUT    /api/owner/bikes/:id
+    DELETE /api/owner/bikes/:id
+    GET    /api/owner/config
+    PUT    /api/owner/config
+
+  WEBHOOKS
+    POST   /api/webhooks/stripe
+
+================================================================================

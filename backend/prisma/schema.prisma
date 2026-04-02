@@ -1,0 +1,276 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ──────────────────────────────────────────────────────────
+
+enum StaffRole {
+  EMPLOYEE
+  OWNER
+}
+
+enum BikeStatus {
+  AVAILABLE
+  OUT
+  REPAIR
+  DECOMMISSIONED
+}
+
+enum DurationType {
+  EIGHT_HOURS
+  DAY
+  WEEK
+  MONTH
+}
+
+enum BookingStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum BookingSource {
+  ONLINE
+  OFFLINE
+}
+
+enum PaymentType {
+  BOOKING_PAYMENT
+  REFUND
+  ADDITIONAL_CHARGE
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  STRIPE
+  CASH
+  UPI
+}
+
+enum NotificationType {
+  OTP
+  BOOKING_CONFIRMED
+  RETURN_REMINDER
+  LATE_WARNING
+  REFUND_PROCESSED
+  CANCELLATION
+}
+
+// ─── Models ─────────────────────────────────────────────────────────
+
+/// Customer: authenticates via phone + OTP, no password.
+model Customer {
+  id         String   @id @default(uuid())
+  name       String
+  phone      String   @unique
+  isVerified Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  bookings      Booking[]
+  payments      Payment[]
+  notifications Notification[]
+
+  @@map("customers")
+}
+
+/// Staff: employees and owner authenticate via email + password.
+model Staff {
+  id           String    @id @default(uuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         StaffRole
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  offlineBookings     Booking[]            @relation("BookedByStaff")
+  processedReturns    Bill[]               @relation("ProcessedBy")
+  configUpdates       PlatformConfig[]     @relation("UpdatedBy")
+  auditLogs           AuditLog[]
+  passwordResetTokens PasswordResetToken[]
+
+  @@map("staff")
+}
+
+/// Bike: each bike has individual pricing set by owner.
+/// Status tracks physical state of the bike (not booking state).
+model Bike {
+  id                 String     @id @default(uuid())
+  name               String
+  model              String
+  registrationNumber String     @unique
+  imageUrl           String?
+  status             BikeStatus @default(AVAILABLE)
+  price8hrs          Int
+  priceDay           Int
+  priceWeek          Int
+  priceMonth         Int
+  cautionDeposit     Int
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  bookings Booking[]
+
+  @@map("bikes")
+}
+
+/// PlatformConfig: global settings controlled by owner.
+/// Helmet price, late fee rate, and max cap are shared across all bikes.
+model PlatformConfig {
+  id             String   @id @default(uuid())
+  helmetPrice    Int      @default(0)
+  lateFeePerHour Int      @default(50)
+  maxLateFeeCap  Int      @default(1000)
+  updatedById    String
+  updatedBy      Staff    @relation("UpdatedBy", fields: [updatedById], references: [id])
+  updatedAt      DateTime @updatedAt
+
+  @@map("platform_config")
+}
+
+/// Booking: core entity linking customer ↔ bike with time range.
+/// The compound index enables fast availability queries to detect overlap.
+model Booking {
+  id               String        @id @default(uuid())
+  bookingCode      String        @unique
+  customerId       String
+  customer         Customer      @relation(fields: [customerId], references: [id])
+  bikeId           String
+  bike             Bike          @relation(fields: [bikeId], references: [id])
+  durationType     DurationType
+  startTime        DateTime
+  expectedEndTime  DateTime
+  actualEndTime    DateTime?
+  status           BookingStatus @default(PENDING_PAYMENT)
+  source           BookingSource
+  helmetsRequested Int           @default(0)
+  bookedById       String?
+  bookedBy         Staff?        @relation("BookedByStaff", fields: [bookedById], references: [id])
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  bill          Bill?
+  notifications Notification[]
+
+  @@index([bikeId, status, startTime, expectedEndTime])
+  @@map("bookings")
+}
+
+/// Bill: auto-generated when a booking is created.
+/// Updated on return with late fees, damage, and refund calculations.
+model Bill {
+  id                  String   @id @default(uuid())
+  bookingId           String   @unique
+  booking             Booking  @relation(fields: [bookingId], references: [id])
+  rentalAmount        Int
+  helmetCharges       Int      @default(0)
+  cautionDeposit      Int
+  subtotal            Int
+  lateFee             Int      @default(0)
+  damageDeduction     Int      @default(0)
+  damageNotes         String?
+  refundAmount        Int      @default(0)
+  refundApproved      Boolean  @default(false)
+  returnProcessedById String?
+  returnProcessedBy   Staff?   @relation("ProcessedBy", fields: [returnProcessedById], references: [id])
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  payments Payment[]
+
+  @@map("bills")
+}
+
+/// Payment: multiple payments per bill (initial charge, refund, additional).
+model Payment {
+  id                  String        @id @default(uuid())
+  billId              String
+  bill                Bill          @relation(fields: [billId], references: [id])
+  customerId          String
+  customer            Customer      @relation(fields: [customerId], references: [id])
+  type                PaymentType
+  amount              Int
+  status              PaymentStatus @default(PENDING)
+  method              PaymentMethod
+  stripeSessionId     String?
+  stripePaymentIntent String?
+  createdAt           DateTime      @default(now())
+
+  @@map("payments")
+}
+
+/// Notification: scheduled SMS messages for booking updates.
+model Notification {
+  id           String           @id @default(uuid())
+  customerId   String
+  customer     Customer         @relation(fields: [customerId], references: [id])
+  bookingId    String?
+  booking      Booking?         @relation(fields: [bookingId], references: [id])
+  type         NotificationType
+  message      String
+  phone        String
+  isSent       Boolean          @default(false)
+  scheduledFor DateTime
+  sentAt       DateTime?
+  createdAt    DateTime         @default(now())
+
+  @@map("notifications")
+}
+
+/// AuditLog: immutable log of all staff actions for accountability.
+model AuditLog {
+  id         String   @id @default(uuid())
+  staffId    String?
+  staff      Staff?   @relation(fields: [staffId], references: [id])
+  action     String
+  entityType String
+  entityId   String
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  @@map("audit_logs")
+}
+
+/// OtpSession: tracks OTP attempts with expiry and rate limiting.
+model OtpSession {
+  id        String   @id @default(uuid())
+  phone     String
+  otpHash   String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  isUsed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([phone, isUsed])
+  @@map("otp_sessions")
+}
+
+/// PasswordResetToken: time-limited token for staff forgot password flow.
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  staffId   String
+  staff     Staff    @relation(fields: [staffId], references: [id])
+  tokenHash String
+  expiresAt DateTime
+  isUsed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([tokenHash])
+  @@map("password_reset_tokens")
+}
